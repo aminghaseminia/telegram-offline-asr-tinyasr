@@ -1,0 +1,12 @@
+.git
+.cargo
+.rustup
+.install
+bin
+cli/target
+vendor/tinyasr/target
+models
+testdata
+__pycache__
+*.pyc
+.DS_Store

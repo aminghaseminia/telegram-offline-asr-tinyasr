@@ -1,0 +1,111 @@
+# Docker Compose for Telegram Offline ASR (tinyasr)
+#
+#   docker compose up --build                 # OpenAI-compatible API on :8000
+#   docker compose --profile web up --build   # + browser demo on :8080
+#   TINYASR_MODEL=en-fa docker compose up     # another language pack
+#
+# Models are mounted from ./models (run `make models` or `make models-all` first).
+# The image itself contains no model files.
+
+name: tinyasr
+
+x-tinyasr: &tinyasr
+  build: .
+  image: tinyasr:local
+
+services:
+  tinyasr:
+    <<: *tinyasr
+    init: true
+    ports:
+      - "${TINYASR_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models:ro
+    command:
+      - --model
+      - /app/models/${TINYASR_MODEL:-en-ru-uk}.tzf
+      - --vad
+      - /app/models/silero_vad.onnx
+      - --beam
+      - "${TINYASR_BEAM:-4}"
+      - --threads
+      - "${TINYASR_THREADS:-4}"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # One-shot CLI: docker compose --profile tools run --rm cli /audio/en.wav
+  cli:
+    <<: *tinyasr
+    profiles: ["tools"]
+    entrypoint: ["/app/bin/tinyasr-cli"]
+    volumes:
+      - ./models:/app/models:ro
+      - ./testdata:/audio:ro
+    restart: "no"
+
+  # Optional NVIDIA GPU backend: faster-whisper (CTranslate2 CUDA), same API.
+  # tinyasr has no CUDA backend; see docs/gpu.md.
+  gpu:
+    profiles: ["gpu"]
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    image: tinyasr:gpu
+    init: true
+    ports:
+      - "${TINYASR_PORT:-8000}:8000"
+    environment:
+      TINYASR_BACKEND: faster-whisper
+      WHISPER_MODEL: ${WHISPER_MODEL:-large-v3}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cuda}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-float16}
+      HF_HOME: /cache/huggingface
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      TINYASR_MAX_UPLOAD_MB: ${TINYASR_MAX_UPLOAD_MB:-200}
+    volumes:
+      - whisper-cache:/cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 900s
+    restart: unless-stopped
+
+  # Browser/WASM demo: docker compose --profile web up
+  web:
+    image: python:3.12-slim-bookworm
+    profiles: ["web"]
+    init: true
+    working_dir: /app
+    command: ["python3", "-m", "http.server", "8080", "--bind", "0.0.0.0"]
+    volumes:
+      - ./web:/app/web:ro
+      - ./models:/app/models:ro
+    ports:
+      - "${TINYASR_WEB_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  whisper-cache:

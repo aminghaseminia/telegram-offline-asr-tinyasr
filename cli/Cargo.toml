@@ -1,0 +1,14 @@
+[package]
+name = "tinyasr-cli"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Command-line transcriber for tinyasr (Telegram's on-device ASR engine)"
+
+[[bin]]
+name = "tinyasr-cli"
+path = "src/main.rs"
+
+[dependencies]
+# Vendored at the exact revision Telegram Android 13.4.4 pins (5144cc9).
+tinyasr = { path = "../vendor/tinyasr" }

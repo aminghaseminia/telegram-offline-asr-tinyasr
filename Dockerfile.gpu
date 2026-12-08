@@ -1,0 +1,40 @@
+# Optional NVIDIA GPU image: faster-whisper (CTranslate2 CUDA) behind the same
+# OpenAI-compatible API. tinyasr itself is CPU-only; see docs/gpu.md.
+#
+# Build/run through Compose (recommended, it adds the GPU device reservation):
+#   docker compose --profile gpu up --build
+#
+# Or manually:
+#   docker build -f Dockerfile.gpu -t tinyasr:gpu .
+#   docker run --rm --gpus all -p 8000:8000 \
+#     -v "$PWD/models:/app/models:ro" \
+#     -v whisper-cache:/cache/huggingface tinyasr:gpu
+
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    HF_HOME=/cache/huggingface \
+    TINYASR_BACKEND=faster-whisper \
+    WHISPER_MODEL=large-v3 \
+    WHISPER_DEVICE=cuda \
+    WHISPER_COMPUTE_TYPE=float16
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      python3 python3-pip ffmpeg libgomp1 ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && pip3 install --no-cache-dir --upgrade pip \
+ && pip3 install --no-cache-dir "faster-whisper>=1.0,<2"
+
+WORKDIR /app
+COPY server server
+COPY docs docs
+COPY examples examples
+COPY README.md LICENSE ./
+
+# Whisper weights are downloaded on first start and cached here.
+VOLUME ["/cache/huggingface"]
+EXPOSE 8000
+
+ENTRYPOINT ["python3", "server/app.py", "--host", "0.0.0.0", "--port", "8000"]
