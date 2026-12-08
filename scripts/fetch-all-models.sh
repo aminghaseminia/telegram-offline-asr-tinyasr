@@ -15,6 +15,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODELS="$ROOT/models"
 SHA="5144cc9dc6251fc6f451d59f3431e1664ab07fc3"
 BASE="https://raw.githubusercontent.com/dkaraush/tinyasr/$SHA/models"
+RELEASE="v0.1.0"
+MIRROR="https://github.com/aminghaseminia/telegram-offline-asr-tinyasr/releases/download/$RELEASE"
 # pl-cs-sk was published after Telegram 13.4.4's pinned revision but still uses TZF7.
 SHA_MAIN="4171b3adb0b5fbeb99864435910d21cc40057652"
 BASE_MAIN="https://raw.githubusercontent.com/dkaraush/tinyasr/$SHA_MAIN/models"
@@ -56,10 +58,21 @@ fi
 for f in silero_vad.onnx tinylid.bin; do
   if [ ! -f "$MODELS/$f" ]; then
     echo "fetching $f.gz"
-    curl -fL --retry 3 -sS -o "$MODELS/$f.gz" "$BASE/$f.gz"
+    if ! curl -fL --retry 3 -sS -o "$MODELS/$f.gz" "$MIRROR/$f.gz"; then
+      echo "release mirror failed for $f; using upstream" >&2
+      curl -fL --retry 3 -sS -o "$MODELS/$f.gz" "$BASE/$f.gz"
+    fi
     gunzip -kf "$MODELS/$f.gz"
   fi
 done
+
+fetch_one() { # name, in a subshell
+  local name="$1"
+  if ! curl -fL --retry 3 -sS -o "$MODELS/$name.tzf.gz" "$MIRROR/$name.tzf.gz"; then
+    echo "release mirror failed for $name; using upstream" >&2
+    curl -fL --retry 3 -sS -o "$MODELS/$name.tzf.gz" "$(url_for "$name")"
+  fi
+}
 
 # models: up to $JOBS downloads at once
 launched=0
@@ -70,7 +83,7 @@ for name in $ALL; do
   if ! valid_gz "$MODELS/$name.tzf.gz"; then
     rm -f "$MODELS/$name.tzf.gz"
     echo "fetching $name.tzf.gz"
-    curl -fL --retry 3 -sS -o "$MODELS/$name.tzf.gz" "$(url_for "$name")" &
+    fetch_one "$name" &
     launched=$((launched + 1))
     if [ $((launched % JOBS)) -eq 0 ]; then
       wait || true

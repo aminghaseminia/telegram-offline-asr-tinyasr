@@ -203,6 +203,11 @@ scripts/checksums.sh --check           # SHA-256 of every downloaded file
 make models-all                        # same, via make
 ```
 
+The 12 packs are also published as **release assets** on this repository
+([`v0.1.0`](https://github.com/aminghaseminia/telegram-offline-asr-tinyasr/releases/tag/v0.1.0))
+so you can download a single pack without cloning model history. The scripts prefer those assets and
+fall back to the upstream author's repository if a release asset is unavailable.
+
 | Model | Languages | gzip |
 |---|---|---|
 | `en-ru-uk` | English, Russian, Ukrainian | 31.9 MiB |

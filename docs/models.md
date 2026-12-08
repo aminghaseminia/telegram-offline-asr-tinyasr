@@ -21,6 +21,9 @@ The scripts download `.tzf.gz` from the pinned upstream commit, keep the gzip fo
 and gunzip the native file into `models/`. They also fetch shared `silero_vad.onnx` and
 `tinylid.bin`. Files are never overwritten if the unpacked model already exists.
 
+The same 12 packs and shared files are published as release assets on this repository
+(`v0.1.0`). The scripts prefer the release mirror and fall back to upstream.
+
 This project copy already contains all 12 packs compatible with the pinned engine, both `.gz` and
 unpacked.
 

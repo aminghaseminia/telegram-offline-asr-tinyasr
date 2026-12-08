@@ -14,6 +14,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODELS="$ROOT/models"
 SHA="5144cc9dc6251fc6f451d59f3431e1664ab07fc3"
 BASE="https://raw.githubusercontent.com/dkaraush/tinyasr/$SHA/models"
+# this project's release mirror (preferred; upstream is the fallback)
+RELEASE="v0.1.0"
+MIRROR="https://github.com/aminghaseminia/telegram-offline-asr-tinyasr/releases/download/$RELEASE"
 # published after Telegram 13.4.4 pinned revision but still TZF7
 SHA_MAIN="4171b3adb0b5fbeb99864435910d21cc40057652"
 BASE_MAIN="https://raw.githubusercontent.com/dkaraush/tinyasr/$SHA_MAIN/models"
@@ -68,7 +71,10 @@ fetch() { # name (without .tzf.gz)
     echo "models/$name.tzf already present"
   else
     echo "Downloading $name.tzf.gz ..."
-    curl -fL --retry 3 --progress-bar -o "$MODELS/$name.tzf.gz" "$url"
+    if ! curl -fL --retry 3 --progress-bar -o "$MODELS/$name.tzf.gz" "$MIRROR/$name.tzf.gz"; then
+      echo "release mirror failed; falling back to upstream" >&2
+      curl -fL --retry 3 --progress-bar -o "$MODELS/$name.tzf.gz" "$url"
+    fi
     gunzip -kf "$MODELS/$name.tzf.gz"
     echo "models/$name.tzf  ($(du -h "$MODELS/$name.tzf" | cut -f1))"
   fi
@@ -81,7 +87,10 @@ common() { # VAD + tinylid, needed by every model
       continue
     fi
     echo "Downloading $f.gz ..."
-    curl -fL --retry 3 --progress-bar -o "$MODELS/$f.gz" "$BASE/$f.gz"
+    if ! curl -fL --retry 3 --progress-bar -o "$MODELS/$f.gz" "$MIRROR/$f.gz"; then
+      echo "release mirror failed; falling back to upstream" >&2
+      curl -fL --retry 3 --progress-bar -o "$MODELS/$f.gz" "$BASE/$f.gz"
+    fi
     gunzip -kf "$MODELS/$f.gz"
   done
 }
